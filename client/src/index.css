@@ -1,0 +1,85 @@
+:root {
+    --ec-main-color: #4ca45c;
+    --ec-main-color-rgb: 76, 164, 92;
+
+    --ec-selected-color: #b8e2bf;
+    --ec-selected-color-rgb: 184, 226, 191;
+
+    --ec-main-bg-opacity: 1;
+    --ec-navbar-height: 72px;
+
+    --ec-btn-color: #fff;
+    --ec-btn-bg: #4ca45c;
+    --ec-btn-border-color: #449455;
+    --ec-btn-hover-color: #fff;
+    --ec-btn-hover-bg: #449455;
+    --ec-btn-hover-border-color: #3c844b;
+    --ec-btn-focus-shadow-rgb: 76, 164, 92;
+    --ec-btn-active-color: #fff;
+    --ec-btn-active-bg: #3c844b;
+    --ec-btn-active-border-color: #337541;
+    --ec-btn-active-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.125);
+    --ec-btn-disabled-color: #fff;
+    --ec-btn-disabled-bg: #b8e2bf;
+    --ec-btn-disabled-border-color: #b8e2bf;
+
+    --ec-emphasis-color-rgb: 255, 255, 255;
+}
+
+.table-main {
+    --bs-table-color: #000;
+    --bs-table-bg: #b8e2bf;
+    --bs-table-border-color: #b8e2bf;
+    --bs-table-striped-bg: #b8e2bf;
+    --bs-table-striped-color: #000;
+    --bs-table-active-bg: #b8e2bf;
+    --bs-table-active-color: #000;
+    --bs-table-hover-bg: #b8e2bf;
+    --bs-table-hover-color: #000;
+    color: var(--bs-table-color);
+    border-color: var(--bs-table-border-color);
+}
+
+.form-check-input:checked {
+    background-color: var(--ec-main-color);
+    border-color: var(--ec-main-color);
+}
+
+
+.bg-main {
+    background-color: rgba(var(--ec-main-color-rgb), var(--ec-main-bg-opacity)) !important
+}
+
+.bg-selected {
+    background-color: rgba(var(--ec-selected-color-rgb), var(--ec-main-bg-opacity)) !important
+}
+
+.text-main {
+    color: rgba(var(--ec-main-color-rgb), var(--ec-main-bg-opacity)) !important
+}
+
+.btn-main {
+    --bs-btn-color: var(--ec-btn-color);
+    --bs-btn-bg: var(--ec-btn-bg);
+    --bs-btn-border-color: var(--ec-btn-border-color);
+    --bs-btn-hover-color: var(--ec-btn-hover-color);
+    --bs-btn-hover-bg: var(--ec-btn-hover-bg);
+    --bs-btn-hover-border-color: var(--ec-btn-hover-border-color);
+    --bs-btn-focus-shadow-rgb: var(--ec-btn-focus-shadow-rgb);
+    --bs-btn-active-color: var(--ec-btn-active-color);
+    --bs-btn-active-bg: var(--ec-btn-active-bg);
+    --bs-btn-active-border-color: var(--ec-btn-active-border-color);
+    --bs-btn-active-shadow: var(--ec-btn-active-shadow);
+    --bs-btn-disabled-color: var(--ec-btn-disabled-color);
+    --bs-btn-disabled-bg: var(--ec-btn-disabled-bg);
+    --bs-btn-disabled-border-color: var(--ec-btn-disabled-border-color);
+}
+
+.border-main {
+    --ec-border-opacity: 1;
+    border-color: rgba(var(--ec-main-color-rgb), var(--ec-border-opacity)) !important;
+}
+
+.hover-main:hover {
+    background-color: rgba(var(--ec-selected-color-rgb), 0.5) !important
+}

@@ -1,0 +1,292 @@
+const Account = require("../models/Account")
+const Role = require("../models/Role")
+const RequestState = require("../models/RequestState")
+const RegistrationKey = require("../models/RegistrationKey")
+const argon2 = require("argon2")
+const {generateRegistrationKey} = require('../utils/generateRegistrationKey');
+const {generateToken} = require('../utils/generateJWT');
+const {sendMail} = require('../utils/sendMail');
+const ProfileInfoModel = require("../models/ProfileInfo")
+
+exports.init = async(req, res) => {
+    try{
+        const {username, password} = req.body;
+        if(!username || !password){
+            res.status(400).json({message: "Недостаточно данных для инициализации"});
+            return;
+        }
+
+        const roles = await Role.find();
+        if(!roles || roles.length === 0){
+            var adminRole = new Role();
+            adminRole.name = "ADMIN";
+            adminRole = await adminRole.save();
+
+            var userRole = new Role();
+            userRole.name = "USER";
+            userRole = await userRole.save();
+        }
+        else{
+            res.status(400).json({message: "Сервер уже инициализирован"});
+            return;
+        }
+
+        var account = new Account();
+        account.username = username;
+        account.password = await argon2.hash(password);
+        account.role = "ADMIN";
+        account.isActive = true;
+
+        var stateNew = new RequestState();
+        stateNew.name = "NEW";
+        stateNew = await stateNew.save();
+
+        var stateAccepted = new RequestState();
+        stateAccepted.name = "ACCEPTED";
+        stateAccepted = await stateAccepted.save();
+
+        var stateCanceled = new RequestState();
+        stateCanceled.name = "CANCELED";
+        stateCanceled = await stateCanceled.save();
+
+        var stateRefused = new RequestState();
+        stateRefused.name = "REFUSED";
+        stateRefused = await stateRefused.save();
+        
+        try{
+            account = await account.save();
+            res.status(201).json(account);
+        } catch (err) {
+            console.error(err)
+            res.status(400).json({ message: err.message });
+        }
+    } catch (err) {
+        console.error(err)
+        res.status(500).json({ message: err.message });
+    }
+}
+
+exports.login = async(req, res) => {
+    try{
+        const {username, password} = req.body;
+        if(!username || !password){
+            res.status(400).json({keyword: "DATA", message: "Недостаточно данных"});
+            return;
+        }
+
+        const account = await Account.findOne({username: username})
+        if(!account){
+            res.status(400).json({keyword: "USERNAME", message: "Неверный логин"});
+            return;
+        }
+
+        const isPasswordCorrect = await argon2.verify(account.password, password)
+        if(!isPasswordCorrect){
+            res.status(400).json({keyword: "PASSWORD", message: "Неверный пароль"});
+            return;
+        }
+
+        if(!account.isActive){
+            res.status(400).json({keyword: "ACTIVE", message: "Аккаунт заблокирован"});
+            return;
+        }
+
+        try{
+            res.status(201).json({
+                id: account._id,
+                username: account.username,
+                role: account.role,
+                token: await generateToken(account)
+            });
+        }
+        catch(err){
+            console.error(err);
+            res.status(500).json({ message: err.message });
+        }
+    } catch (err) {
+        console.error(err)
+        res.status(500).json({ message: err.message });
+    }
+}
+
+exports.signup = async(req, res) => {
+    try{
+        const {username, password} = req.body;
+        if(!username || !password){
+            res.status(400).json({keyword: "DATA", message: "Недостаточно данных"});
+            return;
+        }
+
+        const account = await Account.findOne({username: username})
+        if(!!account){
+            res.status(400).json({keyword: "USERNAME", message: "Аккаунт уже существует"});
+            return;
+        }
+
+        var registrationKey = await RegistrationKey.findOne({username: username});
+        if(!registrationKey)
+            registrationKey = new RegistrationKey();
+
+        registrationKey.username = username;
+        registrationKey.key = generateRegistrationKey();
+        registrationKey.role = "USER";
+
+        await registrationKey.save();
+
+        const title = "Ваш код регистрации";
+        const text = "Ваш код регистрации: " + registrationKey.key + "\nНикому не сообщайте и не передавайте данный код во избежание кражи ваших личных данных!";
+
+        sendMail(username, title, text);
+
+        res.status(201).json({message: "Ключ регистрации создан"});
+    } catch (err) {
+        console.error(err)
+        res.status(500).json({ message: err.message });
+    }
+}
+
+exports.checkKey = async(req, res) => {
+    try{
+        const {
+            username,
+            password,
+            key,
+            firstname,
+            surname,
+            lastname,
+            birth,
+            telephone,
+            email,
+            salary,
+            company,
+            position,
+            passportNumber,
+            passportIdentification,
+            passportDate,
+            passportPlace
+        } = req.body;
+
+        if(
+            !username || 
+            !password || 
+            !key ||
+            !firstname ||
+            !surname ||
+            !birth ||
+            !salary ||
+            !company ||
+            !position ||
+            !passportNumber ||
+            !passportIdentification ||
+            !passportDate ||
+            !passportPlace
+        ){
+            res.status(400).json({keyword: "DATA", message: "Недостаточно данных"});
+            return;
+        }
+
+        var account = await Account.findOne({username: username})
+        if(!!account){
+            res.status(400).json({keyword: "USERNAME", message: "Аккаунт уже существует"});
+            return;
+        }
+
+        var registrationKey = await RegistrationKey.findOne({username: username, key: key});
+        if(!registrationKey){
+            res.status(400).json({keyword: "KEY", message: "Неверный ключ регистрации"});
+            return;
+        }
+
+        account = new Account();
+        account.username = username;
+        account.password = await argon2.hash(password);
+        account.role = registrationKey.role;
+        account.isActive = true;
+
+        account = await account.save();
+
+        var profileInfo = new ProfileInfoModel;
+        profileInfo.accountId = account._id;
+        profileInfo.firstname = firstname;
+        profileInfo.surname = surname;
+        profileInfo.lastname = lastname;
+        profileInfo.birth = birth;
+        profileInfo.telephone = telephone;
+        profileInfo.email = email;
+        profileInfo.salary = salary;
+        profileInfo.company = company;
+        profileInfo.position = position;
+        profileInfo.passportNumber = passportNumber;
+        profileInfo.passportIdentification = passportIdentification;
+        profileInfo.passportDate = passportDate;
+        profileInfo.passportPlace = passportPlace;
+
+        profileInfo = await profileInfo.save();
+
+        await RegistrationKey.deleteOne({username: username});
+
+        res.status(201).json({message: "Аккаунт создан"});
+    } catch (err) {
+        console.error(err)
+        res.status(500).json({ message: err.message });
+    }
+}
+
+exports.changePassword = async(req, res) => {
+    try{
+        const {id, oldPassword, newPassword} = req.body;
+        if(!id || !oldPassword || !newPassword){
+            res.status(400).json({keyword: "DATA", message: "Недостаточно данных"});
+            return;
+        }
+
+        if(req.currentAccount._id != id){
+            res.status(403).json({keyword: "ID", message: "Недостаточно прав доступа"});
+            return;
+        }
+
+        var account = await Account.findOne({_id: id})
+        if(!account){
+            res.status(400).json({keyword: "ID", message: "Аккаунт не существует"});
+            return;
+        }
+
+        const isPasswordCorrect = await argon2.verify(account.password, oldPassword)
+        if(!isPasswordCorrect){
+            res.status(400).json({keyword: "PASSWORD", message: "Неверный пароль"});
+            return;
+        }
+
+        account.password = await argon2.hash(newPassword);
+
+        await account.save();
+        res.status(201).json({message: "Аккаунт обновлен"});
+    } catch (err) {
+        console.error(err)
+        res.status(500).json({ message: err.message });
+    }
+}
+
+exports.changeActive = async(req, res) => {
+    try{
+        const id = req.params.id;
+        if(!id){
+            res.status(400).json({keyword: "DATA", message: "Недостаточно данных"});
+            return;
+        }
+
+        var account = await Account.findOne({_id: id})
+        if(!account){
+            res.status(400).json({keyword: "ID", message: "Аккаунт не существует"});
+            return;
+        }
+
+        account.isActive = !account.isActive;
+
+        await account.save();
+        res.status(201).json({message: "Аккаунт обновлен"});
+    } catch (err) {
+        console.error(err)
+        res.status(500).json({ message: err.message });
+    }
+}
